@@ -1,5 +1,7 @@
 # WTHz Astronomy
 
+LVMINA CAELI OMNIA OBLIQVA
+
 WTHz Astronomy helps you choose when to record the 21 cm hydrogen line with a fixed radio telescope.
 Enter your location and antenna direction to predict when the Galactic plane will drift through the centre of the beam.
 The library checks each recording window for possible solar interference and, with survey data, ranks windows by expected signal strength.
