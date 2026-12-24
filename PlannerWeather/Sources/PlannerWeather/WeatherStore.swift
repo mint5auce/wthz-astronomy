@@ -24,7 +24,9 @@ struct SiteForecast: Sendable {
         let credit = try await WeatherService.shared.attribution
         let hours = forecast.map { hour in
             ForecastHour(start: hour.date, gustMPH: hour.wind.gust?.converted(to: .milesPerHour).value,
-                         rainChance: hour.precipitation == .rain ? hour.precipitationChance : nil)
+                         rainChance: hour.precipitation == .rain ? hour.precipitationChance : nil,
+                         temperatureCelsius: hour.temperature.converted(to: .celsius).value,
+                         symbolName: hour.symbolName)
         }.sorted { $0.start < $1.start }
         return Self(updated: forecast.metadata.date, expires: forecast.metadata.expirationDate,
                     hours: hours, credit: credit)

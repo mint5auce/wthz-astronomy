@@ -10,11 +10,13 @@ struct WeatherSite: Equatable, Sendable {
     }
 }
 
-struct ForecastHour: Sendable {
-    let start: Date
-    let gustMPH: Double?
-    // Nil means a non-rain hour, including snow and sleet.
-    let rainChance: Double?
+public struct ForecastHour: Sendable {
+    public let start: Date
+    public let gustMPH: Double?
+    /// Nil means a non-rain hour, including snow and sleet.
+    public let rainChance: Double?
+    public internal(set) var temperatureCelsius: Double?
+    public internal(set) var symbolName: String?
 }
 
 struct WarningLimits: Equatable, Sendable {

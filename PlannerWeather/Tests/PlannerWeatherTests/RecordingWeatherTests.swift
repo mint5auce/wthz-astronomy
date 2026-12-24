@@ -70,6 +70,9 @@ private actor Provider {
     store.enabled = true
     await store.refresh(site, at: minute(0))
     #expect(store.summary(span(1, 30), at: site).hasWarnings)
+    let snapshot = RecordingForecastSnapshot(store: store, site: site, recording: span(1, 30))
+    #expect(snapshot.enabled && snapshot.warnings && snapshot.hours.first?.gustMPH == 30)
+    #expect(RecordingForecastSnapshot(store: store, site: site, recording: span(60, 90)).hours.isEmpty)
     store.limits = WarningLimits(gustMPH: 31, precipitationPercent: 71)
     await store.refresh(site, at: minute(10))
     #expect(!store.summary(span(1, 30), at: site).hasWarnings)
@@ -78,11 +81,13 @@ private actor Provider {
     #expect(restored.enabled && restored.limits == store.limits)
     await store.refresh(site, at: minute(15))
     #expect(store.summary(span(1, 30), at: site).coverage == .stale)
+    #expect(RecordingForecastSnapshot(store: store, site: site, recording: span(1, 30)).hours.isEmpty)
     let next = WeatherSite(latitude: -33.876, longitude: 151.21)
     #expect(store.summary(span(1, 30), at: next).coverage == .loading)
     await store.refresh(next, at: minute(16))
     #expect(store.forecast == nil)
     #expect(store.summary(span(1, 30), at: next).coverage == .unavailable)
     store.enabled = false
+    #expect(!RecordingForecastSnapshot(store: store, site: site, recording: span(1, 30)).enabled)
     #expect(!WeatherStore(defaults: defaults).enabled)
 }
