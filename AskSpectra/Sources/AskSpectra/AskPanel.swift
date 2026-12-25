@@ -53,8 +53,11 @@ public struct AskPanel: View {
                                 Text(earlier.title).font(.caption)
                             }
                             Text(hub.selection.title).font(.headline)
-                            Text("Choose a suggestion to edit it, then review the context before sending.")
-                                .foregroundStyle(.secondary)
+                            if hub.suggestionsEnabled {
+                                Text("Choose a suggestion to edit it, then review the context before sending.")
+                                    .foregroundStyle(.secondary)
+                                if docked { Suggestions(hub: hub) }
+                            }
                             if docked && !hub.submission.items.isEmpty {
                                 VStack(alignment: .leading, spacing: 12) {
                                     ForEach(hub.submission.items) { item in
@@ -63,8 +66,6 @@ public struct AskPanel: View {
                                             Text(verbatim: item.value).monospacedDigit()
                                         }
                                     }
-                                    Button("Review context…") { hub.showReview = true }
-                                        .buttonStyle(.borderless)
                                 }
                                 .padding(12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -109,6 +110,7 @@ public struct AskPanel: View {
                         if !hub.current.exchanges.isEmpty && !hub.engine.busy {
                             let count = hub.current.exchanges.compactMap(\.tokens).reduce(0, +)
                             if count > 0 { Text("\(count) reported tokens in this chat").font(.caption).foregroundStyle(.secondary) }
+                            if docked { Suggestions(hub: hub) }
                         }
                         Color.clear.frame(height: 1).id("end")
                     }
@@ -125,6 +127,9 @@ public struct AskPanel: View {
             } else if hub.engine.busy {
                 Divider()
                 Button("Stop answer") { hub.engine.stop() }.padding()
+            } else {
+                Divider()
+                DisclosureRow(hub: hub).padding(12)
             }
         }
         #if os(iOS)

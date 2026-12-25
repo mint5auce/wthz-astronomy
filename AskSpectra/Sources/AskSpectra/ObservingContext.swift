@@ -100,7 +100,8 @@ public struct AskSelection: Equatable, Sendable {
     let intervalEdit: IntervalEdit?
     public enum Screen: String, Sendable { case planner = "Planner", station = "Station", replay = "Replay" }
     let screen: Screen
-    let title: String
+    public let title: String
+    let compactTitle: String?
     let topic: AskTopic
     let items: [AskItem]
     let links: [String]
@@ -115,9 +116,11 @@ public struct AskSelection: Equatable, Sendable {
 
     public init(_ screen: Screen, title: String, topic: AskTopic, items: [AskItem] = [],
                 links: [String] = [], actions: [AskTopic] = [],
-                setting: Setting? = nil, stationPrompt: StationPrompt? = nil, intervalEdit: IntervalEdit? = nil) {
+                setting: Setting? = nil, stationPrompt: StationPrompt? = nil, intervalEdit: IntervalEdit? = nil,
+                compactTitle: String? = nil) {
         self.screen = screen
         self.title = title
+        self.compactTitle = compactTitle
         self.topic = topic
         self.items = items
         self.links = links

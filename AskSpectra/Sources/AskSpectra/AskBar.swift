@@ -24,17 +24,19 @@ public struct AskBar: View {
             if hub.showInvitation {
                 invitation
             } else if hub.available {
-                field
                 #if os(macOS)
-                if hub.expanded == selection.screen && hub.selection == selection {
-                    DisclosureRow(hub: hub) { open() }
-                    Suggestions(hub: hub, horizontal: !compact)
+                if hub.showsField(on: selection.screen) {
+                    field
+                } else {
+                    collapsedEntry
                 }
+                #else
+                field
                 #endif
             }
         }
         #if os(macOS)
-        .padding(.top, hub.available || hub.showInvitation ? 10 : 0)
+        .padding(.top, hub.available || hub.showInvitation ? 5 : 0)
         .onGeometryChange(for: Bool.self) { $0.size.width < 690 } action: { compact = $0 }
         .onExitCommand {
             if hub.expanded == selection.screen {
@@ -119,24 +121,79 @@ public struct AskBar: View {
         #endif
     }
 
+    #if os(macOS)
+    private var subject: some View {
+        // Keep a precise value such as the pinned frequency intact even
+        // when the context button takes some of the space in a wide bar.
+        ViewThatFits(in: .horizontal) {
+            if !compact, selection.compactTitle != nil {
+                Text(verbatim: selection.title).fixedSize()
+            }
+            Text(verbatim: selection.compactTitle ?? selection.title)
+        }
+            .lineLimit(1).truncationMode(.middle).monospacedDigit()
+            .font(.callout).foregroundStyle(Color.primary.opacity(0.78))
+            .help(selection.title)
+            .accessibilityLabel("Question subject")
+            .accessibilityValue(selection.title)
+            .accessibilityIdentifier("ask.subject")
+    }
+
+    private var collapsedEntry: some View {
+        HStack(spacing: 10) {
+            Button {
+                hub.barCollapsed = false
+                expandField()
+                editing = true
+            } label: {
+                Label("Ask Spectra", systemImage: "sparkles").fontWeight(.medium)
+                Image(systemName: "chevron.down").imageScale(.small)
+            }.accessibilityLabel("Show Ask Spectra field").accessibilityIdentifier("ask.expand")
+            subject
+            Spacer(minLength: 0)
+            if !hub.draft.isEmpty {
+                Text("Draft").foregroundStyle(.secondary)
+            }
+        }.font(.callout).buttonStyle(.borderless).frame(minHeight: 20)
+    }
+
+    private var reviewButton: some View {
+        Button {
+            open()
+            hub.showReview = true
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "checklist")
+                if !compact {
+                    Text("\(hub.destination) · Review context").font(.callout).lineLimit(1)
+                }
+            }
+        }.fixedSize().accessibilityIdentifier("ask.review")
+            .accessibilityLabel("Review context")
+            .accessibilityValue(hub.destination)
+            .help("Review what will be shared · " + hub.destination)
+    }
+    #endif
+
     private var field: some View {
         @Bindable var hub = hub
         return HStack(spacing: 10) {
             Button { open() } label: {
                 #if os(macOS)
-                Label("Ask Spectra", systemImage: "sparkles").fontWeight(.semibold).fixedSize()
+                if compact { Image(systemName: "sparkles") }
+                else { Label("Ask Spectra", systemImage: "sparkles").fontWeight(.semibold).fixedSize() }
                 #else
                 Image(systemName: "sparkles").font(.title3)
                 #endif
             }.accessibilityLabel("Open Ask Spectra")
                 .help("Open the Ask Spectra conversation")
             #if os(macOS)
-            TextField(compact ? "Ask a question…" : placeholder, text: $hub.draft, axis: .vertical)
-                .lineLimit(1...3)
+            TextField(compact ? "Ask a question…" : placeholder, text: $hub.draft)
                 .textFieldStyle(.plain)
+                .frame(minWidth: 105)
                 .disabled(hub.engine.busy)
                 .focused($editing)
-                .onChange(of: hub.focus) {
+                .onChange(of: hub.focus, initial: true) {
                     if hub.expanded == selection.screen && !hub.detached && !hub.draft.isEmpty { editing = true }
                 }
                 .onChange(of: hub.expanded) { if hub.expanded == nil { editing = false } }
@@ -154,6 +211,9 @@ public struct AskBar: View {
                     } else { open() }
                 }
                 .accessibilityIdentifier("ask.bar")
+            let reviewing = hub.expanded == selection.screen && hub.panel != selection.screen
+            subject.frame(maxWidth: compact ? 155 : reviewing ? 310 : 340, alignment: .trailing)
+            if reviewing { reviewButton }
             #else
             Button { open() } label: {
                 Text(hub.draft.isEmpty ? placeholder : hub.draft)
@@ -167,6 +227,14 @@ public struct AskBar: View {
                 ForEach(selection.actions, id: \.self) { topic in
                     Button(topic.action) { open(); hub.ask(topic, about: selection) }
                 }
+                #if os(macOS)
+                if hub.suggestionsEnabled && hub.selection == selection && !hub.engine.busy {
+                    Divider()
+                    ForEach(hub.suggestions, id: \.self) { question in
+                        Button(question) { open(); hub.prefill(question) }
+                    }
+                }
+                #endif
             } label: { Image(systemName: "ellipsis.circle") }
             .fixedSize()
             .accessibilityLabel("Ask about the selection")
@@ -175,9 +243,8 @@ public struct AskBar: View {
                 .help("Conversation history and favourites")
             Button {
                 #if os(macOS)
-                if hub.expanded == selection.screen && hub.draft.isEmpty {
-                    editing = false
-                    hub.expanded = nil
+                if hub.draft.isEmpty {
+                    open()
                 } else if hub.expanded == selection.screen && hub.selection == selection {
                     open()
                     hub.send(hub.draft)
@@ -189,18 +256,32 @@ public struct AskBar: View {
                 open()
                 #endif
             } label: {
-                Image(systemName: collapse ? "chevron.up.circle" : "arrow.up.circle.fill")
-                    .font(.title2)
+                Image(systemName: "arrow.up.circle.fill").font(.title2)
             }
             .accessibilityLabel(controlLabel)
             .help(controlLabel)
+            #if os(macOS)
+            Button {
+                editing = false
+                hub.collapseBar(on: selection.screen)
+            } label: { Image(systemName: "chevron.up").imageScale(.small) }
+                .help("Collapse Ask Spectra and keep the draft")
+                .accessibilityLabel("Collapse Ask Spectra")
+                .accessibilityIdentifier("ask.collapse")
+            #endif
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 12)
+        #if os(macOS)
+        .frame(minHeight: 30)
+        .background(.tint.opacity(0.08), in: .rect(cornerRadius: 10))
+        .overlay { RoundedRectangle(cornerRadius: 10).stroke(.tint.opacity(0.36)) }
+        #else
         .frame(minHeight: 34)
         .padding(.vertical, 2)
         .background(.tint.opacity(0.16), in: .rect(cornerRadius: 14))
         .overlay { RoundedRectangle(cornerRadius: 14).stroke(.tint.opacity(0.52)) }
+        #endif
     }
 
     private func expandField() {
@@ -210,35 +291,26 @@ public struct AskBar: View {
 
     private var controlLabel: String {
         #if os(macOS)
-        if collapse { return "Collapse suggestions" }
+        if hub.draft.isEmpty { return "Open conversation and suggestions" }
         if hub.expanded == selection.screen { return "Send question" }
         #endif
         return "Ask Spectra"
     }
 
-    private var collapse: Bool {
-        #if os(macOS)
-        hub.expanded == selection.screen && hub.draft.isEmpty
-        #else
-        false
-        #endif
-    }
 }
 
 struct Suggestions: View {
     let hub: AskHub
-    var horizontal = false
 
     var body: some View {
         if hub.suggestionsEnabled && !hub.engine.busy {
-            let layout = horizontal ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 5))
-            layout {
+            VStack(spacing: 5) {
                 ForEach(hub.suggestions, id: \.self) { question in
                     Button {
                         hub.prefill(question)
                     } label: {
                         Text(question).font(.callout).multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: horizontal ? .center : .leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 7).padding(.horizontal, 10)
                             .background(.tint.opacity(0.09), in: .rect(cornerRadius: 9))
                     }
@@ -253,7 +325,6 @@ struct Suggestions: View {
 
 struct DisclosureRow: View {
     let hub: AskHub
-    var open: () -> Void = {}
 
     var body: some View {
         let snapshot = hub.submission
@@ -270,7 +341,7 @@ struct DisclosureRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 4)
-            Button { open(); hub.showReview = true } label: {
+            Button { hub.showReview = true } label: {
                 Label("Review context", systemImage: "checklist").font(.callout.weight(.semibold))
             }
                 .buttonStyle(.bordered)

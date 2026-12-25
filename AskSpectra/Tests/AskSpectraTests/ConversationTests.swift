@@ -45,6 +45,32 @@ private struct FixtureStore {
     }
 }
 
+#if os(macOS)
+@MainActor @Test func collapsingTheBarKeepsDraftAndNeverStrandsADockedConversation() throws {
+    let store = try FixtureStore()
+    defer { store.clean() }
+    store.enable()
+    let hub = store.hub
+    let selection = store.replay("1420.3711 MHz")
+    #expect(hub.showsField(on: .replay))
+    hub.activate(selection, edit: "My unsent question")
+    hub.collapseBar(on: .replay)
+    #expect(hub.panel == nil && hub.expanded == nil && !hub.showsField(on: .replay))
+    #expect(hub.draft == "My unsent question")
+    let restored = AskHub(defaults: store.defaults, directory: store.url, provider: store.provider)
+    #expect(!restored.showsField(on: .planner))
+    hub.activate(selection)
+    hub.expanded = nil // Escape ends editing while the conversation remains open.
+    #expect(hub.showsField(on: .replay) && !hub.showsField(on: .station))
+    hub.prefill("Why is the line shifted?")
+    #expect(hub.expanded == .replay && hub.pending == nil)
+    hub.detached = true
+    hub.collapseBar(on: .replay)
+    #expect(hub.panel == .replay && !hub.showsField(on: .replay))
+    #expect(hub.draft == "Why is the line shifted?")
+}
+#endif
+
 @MainActor @Test func expandedFieldFollowsStationWithoutOpeningSidebar() throws {
     let store = try FixtureStore()
     defer { store.clean() }

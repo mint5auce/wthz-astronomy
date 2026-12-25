@@ -20,6 +20,20 @@ public final class AskHub {
     var includePreferences = true
     var notice = ""
     var invitationDismissed: Bool { didSet { defaults.set(invitationDismissed, forKey: "ask.dismissed") } }
+    #if os(macOS)
+    var barCollapsed: Bool { didSet { defaults.set(barCollapsed, forKey: "ask.barCollapsed") } }
+
+    // A docked conversation uses the bar as its only question field.
+    func showsField(on screen: AskSelection.Screen) -> Bool {
+        !barCollapsed || expanded == screen || (panel == screen && !detached)
+    }
+
+    func collapseBar(on screen: AskSelection.Screen) {
+        if expanded == screen { expanded = nil }
+        if panel == screen && !detached { panel = nil }
+        barCollapsed = true
+    }
+    #endif
     var suggestionsEnabled: Bool { didSet { defaults.set(!suggestionsEnabled, forKey: "ask.hideSuggestions") } }
     var historyEnabled: Bool {
         didSet {
@@ -52,6 +66,9 @@ public final class AskHub {
         engine = Session(defaults: nil, provider: provider)
         archive = ConversationArchive(directory: directory)
         invitationDismissed = defaults.bool(forKey: "ask.dismissed")
+        #if os(macOS)
+        barCollapsed = defaults.bool(forKey: "ask.barCollapsed")
+        #endif
         suggestionsEnabled = !defaults.bool(forKey: "ask.hideSuggestions")
         historyEnabled = !defaults.bool(forKey: "ask.noHistory")
         temporary = defaults.bool(forKey: "ask.noHistory")
@@ -127,6 +144,9 @@ public final class AskHub {
     }
 
     func prefill(_ question: String) {
+        #if os(macOS)
+        if panel == selection.screen && !detached { expanded = selection.screen }
+        #endif
         draft = question
         focus = UUID()
     }
